@@ -1,0 +1,13 @@
+.gradle/
+build/
+*/build/
+out/
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+# 运行时产物
+run/
+mods-runtime/
+*.log

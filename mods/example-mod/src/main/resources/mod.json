@@ -1,0 +1,10 @@
+{
+  "id": "example-mod",
+  "name": "Example Mod",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "description": "Demonstrates the changed-api entrypoint contract. Ships no game assets.",
+  "author": "changed-special-runtime",
+  "entrypoint": "com.changedspecial.example.ExampleMod",
+  "dependencies": []
+}

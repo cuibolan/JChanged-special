@@ -1,0 +1,1 @@
+example-mod loaded through changed-api. This file is a placeholder resource used by the resource-access demo.
