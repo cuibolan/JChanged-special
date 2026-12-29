@@ -4,7 +4,7 @@ package com.changedspecial.game.proto;
  * 占位原型地图：用字符网格描述可通行地板、墙体与事件格。
  *
  * <p>字符约定：{@code #} 墙体、{@code .} 地板、{@code P} 玩家起点、{@code E} 事件格。
- * 网格为 17×13，单格 32 逻辑像素，对应 VX 544×416 逻辑分辨率。
+ * 网格为 17×13，单格 32 逻辑像素；原型逻辑画面为 640×480。
  */
 public final class PrototypeMap {
 

@@ -10,7 +10,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.changedspecial.platform.Graphics;
 
 /**
- * libGDX 图形后端：在逻辑分辨率 544×416 下绘制占位色块与文本。
+ * libGDX 图形后端：在逻辑分辨率 640×480 下绘制占位色块与文本。
  *
  * <p>当前不加载任何图片素材：{@link #drawImage(String, double, double, double, double)}
  * 按资源标识的哈希选择占位颜色，后续接入真实素材时再替换为纹理图集。

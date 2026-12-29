@@ -26,7 +26,7 @@
               └──────┬─────┴───────┬──────────┘
                           changed-core
                        ┌────────┴────────┐
-              changed-desktop    changed-desktop-gdx
+                    changed-desktop（headless + libgdx）
                                        changed-game
                                        ▲
                             mods/example-mod ── 只依赖 changed-api
@@ -36,11 +36,10 @@
 | --- | --- | --- | --- |
 | `changed-api` | 无 | 模组入口、上下文、事件、资源定位、语义版本、日志 | 模组、core、game |
 | `changed-loader-spi` | `changed-api` | 来源、发现器、元数据解析器、实例化器的 SPI 契约 | core、game |
-| `changed-platform` | 无 | 图形、输入、音频、存储路径抽象，不绑定任何后端 | core、desktop、game |
+| `changed-platform` | 无 | 图形、输入、窗口、音频、存储路径抽象，不绑定任何后端 | core、desktop、game |
 | `changed-core` | `api`、`platform`、`loader-spi` | 加载流水线、排序、事件总线、资源管理、运行时门面 | 仅 game 组装使用 |
-| `changed-desktop` | `platform` | 无头后端实现，供 CI 与自动化测试 | game（运行时） |
-| `changed-desktop-gdx` | `platform`、`changed-desktop` | libGDX（LWJGL3）窗口后端：占位色块/文本渲染、按键映射 | game（运行时） |
-| `changed-game` | `core`、`platform`、`api`、`loader-spi`、两个桌面后端 | 宿主入口、后端选择、占位场景更新与绘制、退出清理 | — |
+| `changed-desktop` | `platform` | 桌面后端集合：`headless`（无窗口/无音频，CI 与自动化测试）与 `libgdx`（LWJGL3 窗口后端：占位色块/文本渲染、按键映射） | game（运行时） |
+| `changed-game` | `core`、`platform`、`api`、`loader-spi`、`changed-desktop` | 宿主入口、后端选择、占位场景更新与绘制、退出清理 | — |
 | `mods/example-mod` | `changed-api` | 示例模组，演示 API 用法 | — |
 
 ## 3. 可见性边界（红线）
@@ -122,18 +121,20 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 
 | 接口 | 职责 | 预留说明 |
 | --- | --- | --- |
-| `Graphics` | 逻辑分辨率下的清屏、填充矩形、文本、位图绘制 | 逻辑分辨率沿用 VX 的 544×416；缩放与 HiDPI 由后端处理 |
+| `Graphics` | 逻辑分辨率下的清屏、填充矩形、文本、位图绘制 | 原型固定逻辑分辨率 640×480；缩放与 HiDPI 由后端处理 |
 | `Input` | 按住 / 刚按下 / 刚松开三类边沿状态，每帧 `poll()` | 语义键见 `InputKey`，物理按键到语义键的映射表属于后端 |
+| `Window` | 标题、逻辑宽高、打开状态、改标题与关闭请求 | 标题在创建时写入后端配置；关闭经后端生命周期回收 |
 | `Audio` | 短音效、背景音乐、停止、音量 | 解码方式由后端决定 |
 | `Storage` | 存档、配置、模组目录路径的解析与创建 | 业务代码不拼接平台路径 |
 | `PlatformBackend` | 聚合上述子系统的后端入口 | 宿主按 `--backend` 显式选择 |
 
 **后端现状**：
 
-- `changed-desktop`：`HeadlessBackend`，无窗口、无音频设备，用于 CI 与自动化测试跑完整流程。
-- `changed-desktop-gdx`：libGDX（LWJGL3）后端，窗口内按 544×416 逻辑分辨率绘制占位色块与文本；
+- `changed-desktop` 的 `HeadlessBackend`：无窗口、无音频设备，用于 CI 与自动化测试跑完整流程。
+- `changed-desktop` 的 `GdxBackend`（libGDX/LWJGL3）：窗口内按 640×480 逻辑分辨率绘制占位色块与文本；
   输入经 `KeyMapping` 映射到语义键；音频暂为占位记录。libGDX 拥有自己的渲染循环，
   宿主通过 `attachFrameDriver` 注入每帧回调，由后端监听器在 `render()` 中驱动运行时 tick。
+  Windows/Linux/macOS 三端由 LWJGL3 原生库按平台选择。
 
 **后端替换路径**：新增一个实现 `PlatformBackend` 的后端，核心与模组代码不需要改动。
 
@@ -162,9 +163,9 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 - 测试分层：
   - `changed-api`：版本解析、元数据校验、定位符合法性、空实现总线；
   - `changed-loader-spi` / `changed-core`：元数据解析、排序规则、加载流水线、事件总线、资源管理；
-  - `changed-desktop`：无头后端的输入边沿、帧统计、三端路径规则；
+  - `changed-desktop`：无头后端的输入边沿、帧统计、三端路径规则，以及 Window SPI 的标题/尺寸/打开状态与关闭幂等；
+  - `changed-desktop` 的 `GdxBackend`：窗口行为绑定 GL 上下文，不在自动化测试内实例化；映射表与占位逻辑随后端编译校验。
   - `changed-game`：宿主参数解析、空模组目录启停、损坏来源隔离，以及占位场景的地图碰撞、移动、事件触发与文本框开合。
-  - `changed-desktop-gdx`：窗口相关行为绑定 GL 上下文，不在自动化测试内实例化；映射表与占位逻辑随后端编译校验。
 - 命令：
 
   ```bash

@@ -12,7 +12,7 @@ class HeadlessGraphicsTest {
     @Test
     @DisplayName("帧外绘制不计入，帧内逐次统计")
     void drawCallsOnlyCountInsideFrame() {
-        HeadlessGraphics graphics = new HeadlessGraphics(544, 416);
+        HeadlessGraphics graphics = new HeadlessGraphics(640, 480);
 
         graphics.fillRect(0, 0, 10, 10, 0xFF000000);
         assertEquals(0, graphics.drawCalls(), "帧外绘制应被忽略");
@@ -28,7 +28,7 @@ class HeadlessGraphicsTest {
         graphics.endFrame();
         assertFalse(graphics.frameOpen());
         assertEquals(1, graphics.frames());
-        assertEquals(544, graphics.width());
-        assertEquals(416, graphics.height());
+        assertEquals(640, graphics.width());
+        assertEquals(480, graphics.height());
     }
 }

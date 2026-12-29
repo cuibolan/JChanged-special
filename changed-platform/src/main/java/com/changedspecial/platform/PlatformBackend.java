@@ -30,6 +30,13 @@ public interface PlatformBackend extends AutoCloseable {
     Input input();
 
     /**
+     * 窗口子系统。
+     *
+     * @return 窗口接口
+     */
+    Window window();
+
+    /**
      * 音频子系统。
      *
      * @return 音频接口

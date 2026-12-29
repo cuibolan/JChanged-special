@@ -10,7 +10,6 @@ dependencies {
     implementation(project(":changed-api"))
     implementation(project(":changed-loader-spi"))
     implementation(project(":changed-desktop"))
-    implementation(project(":changed-desktop-gdx"))
 }
 
 application {

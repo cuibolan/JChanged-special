@@ -5,24 +5,26 @@ import com.changedspecial.platform.Graphics;
 import com.changedspecial.platform.Input;
 import com.changedspecial.platform.PlatformBackend;
 import com.changedspecial.platform.Storage;
+import com.changedspecial.platform.Window;
 
 /**
  * 无头桌面后端：不创建窗口、不占用音频设备。
  *
  * <p>它让运行时在 CI 与无显示环境下也能完整启动、跑帧、加载模组。
- * 真实渲染后端（libGDX 或 LWJGL3）后续以同样接口接入，替换本类即可。
+ * libGDX（LWJGL3）后端在同一模块内以同样接口实现。
  */
 public final class HeadlessBackend implements PlatformBackend {
 
-    /** VX 的逻辑分辨率宽度。 */
-    public static final int LOGICAL_WIDTH = 544;
+    /** 逻辑分辨率宽度。 */
+    public static final int LOGICAL_WIDTH = 640;
 
-    /** VX 的逻辑分辨率高度。 */
-    public static final int LOGICAL_HEIGHT = 416;
+    /** 逻辑分辨率高度。 */
+    public static final int LOGICAL_HEIGHT = 480;
 
     private final HeadlessGraphics graphics;
     private final HeadlessInput input;
     private final HeadlessAudio audio;
+    private final HeadlessWindow window;
     private final Storage storage;
     private boolean closed;
 
@@ -44,6 +46,7 @@ public final class HeadlessBackend implements PlatformBackend {
         this.graphics = new HeadlessGraphics(width, height);
         this.input = new HeadlessInput();
         this.audio = new HeadlessAudio();
+        this.window = new HeadlessWindow("Changed Special prototype", width, height);
         this.storage = storage;
     }
 
@@ -60,6 +63,11 @@ public final class HeadlessBackend implements PlatformBackend {
     @Override
     public Input input() {
         return input;
+    }
+
+    @Override
+    public Window window() {
+        return window;
     }
 
     @Override

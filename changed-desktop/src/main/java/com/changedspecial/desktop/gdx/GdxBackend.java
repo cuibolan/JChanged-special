@@ -9,6 +9,7 @@ import com.changedspecial.platform.Graphics;
 import com.changedspecial.platform.Input;
 import com.changedspecial.platform.PlatformBackend;
 import com.changedspecial.platform.Storage;
+import com.changedspecial.platform.Window;
 
 /**
  * libGDX（LWJGL3）桌面后端，实现平台 SPI。
@@ -16,24 +17,24 @@ import com.changedspecial.platform.Storage;
  * <p>与无头后端共享同一套平台契约：核心与模组代码不引用本类。
  * libGDX 拥有自己的渲染循环，宿主把每帧驱动回调通过
  * {@link #attachFrameDriver(Runnable)} 注入，由 {@link ApplicationListener} 在
- * {@code render()} 中调用。
+ * {@code render()} 中调用。三端（Windows/Linux/macOS）由 LWJGL3 原生库按平台选择。
  */
 public final class GdxBackend implements PlatformBackend {
 
-    /** VX 逻辑分辨率宽度。 */
-    public static final int LOGICAL_WIDTH = 544;
+    /** 逻辑画面宽度。 */
+    public static final int LOGICAL_WIDTH = 640;
 
-    /** VX 逻辑分辨率高度。 */
-    public static final int LOGICAL_HEIGHT = 416;
+    /** 逻辑画面高度。 */
+    public static final int LOGICAL_HEIGHT = 480;
 
     private final GdxGraphics graphics;
     private final GdxInput input;
     private final GdxAudio audio;
+    private final GdxWindow window;
     private final Storage storage;
 
     private Runnable frameDriver;
     private boolean closed;
-    private Lwjgl3Application application;
 
     /**
      * 使用当前平台用户目录构造后端。
@@ -51,6 +52,7 @@ public final class GdxBackend implements PlatformBackend {
         this.graphics = new GdxGraphics(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         this.input = new GdxInput();
         this.audio = new GdxAudio();
+        this.window = new GdxWindow("Changed Special prototype", LOGICAL_WIDTH, LOGICAL_HEIGHT);
         this.storage = storage;
     }
 
@@ -68,10 +70,10 @@ public final class GdxBackend implements PlatformBackend {
      */
     public void run() {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        config.setTitle("Changed Special prototype");
-        config.setWindowedMode(LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+        config.setTitle(window.title());
+        config.setWindowedMode(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         config.setResizable(false);
-        application = new Lwjgl3Application(new GdxAppListener(this), config);
+        new Lwjgl3Application(new GdxAppListener(this), config);
     }
 
     @Override
@@ -87,6 +89,11 @@ public final class GdxBackend implements PlatformBackend {
     @Override
     public Input input() {
         return input;
+    }
+
+    @Override
+    public Window window() {
+        return window;
     }
 
     @Override
@@ -169,6 +176,7 @@ public final class GdxBackend implements PlatformBackend {
         @Override
         public void dispose() {
             backend.graphicsInternal().dispose();
+            backend.window().close();
             backend.close();
         }
     }
