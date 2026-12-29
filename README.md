@@ -31,14 +31,22 @@
 
 ## 常用命令
 
-需要 JDK 17；Gradle 由 wrapper 提供，无需本地安装 Gradle。Windows 下把 `./gradlew` 换成 `gradlew.bat`。
+需要 JDK 17；Gradle 由 wrapper 提供，无需本地安装 Gradle。
+
+- **Windows（cmd / PowerShell）**：用 `gradlew.bat`，不要写 `./gradlew`（`./` 是 bash 写法，cmd 不识别）。
+- **macOS / Linux（bash / zsh）**：用 `./gradlew`。
 
 ```bash
-./gradlew build                     # 编译 + 全部单元测试 + 打包
-./gradlew javadoc                   # 严格 doclint 校验公共 API 注释
-./gradlew :changed-game:installMods # 把示例模组 jar 放进 changed-game/build/mods
+# Windows
+gradlew.bat build                     # 编译 + 全部单元测试 + 打包
+gradlew.bat javadoc                   # 严格 doclint 校验公共 API 注释
+gradlew.bat :changed-game:installMods # 把示例模组 jar 放进 changed-game/build/mods
+gradlew.bat :changed-game:run --args="--backend=headless --ticks=120"
+gradlew.bat :changed-game:run --args="--backend=gdx"
+
+# macOS / Linux
+./gradlew build
 ./gradlew :changed-game:run --args="--backend=headless --ticks=120"
-./gradlew :changed-game:run --args="--backend=gdx"
 ```
 
 宿主参数：`--backend=<headless|gdx>` 选择后端（默认 `headless`）；`--mods=<dir>` 指定模组目录；
