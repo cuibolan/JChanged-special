@@ -57,11 +57,16 @@ locate → 解析 mod.json → apiVersion 门禁 → 依赖排序（Kahn，含�
 - 资源统一 `namespace:path`，路径全小写、禁用 `..` 与空段，避免大小写敏感文件系统上的“Windows 能跑、Linux 找不到”
 - 平台后端通过 `META-INF/services` 发现，当前提供 `headless`（无窗口、无音频设备，可在 CI 跑完整流程）
 
+## 文档
+
+- [架构说明](docs/architecture.md)：模块依赖、可见性边界、加载流水线、事件/资源/平台模型。
+- [RGSS2 兼容性检查清单](docs/rgss2-compatibility-checklist.md)：参考实现边界、已知坑点、桥接路线与待观测行为。
+
 ## 后续
 
 1. `changed-desktop` 接入 libGDX（或 LWJGL3），实现真实图形/输入/音频
 2. 占位素材驱动的原型玩法：瓦片地图、实体移动、碰撞、事件触发、文本框 UI、存档
-3. `docs/` 记录 URGE 行为观察与 RGSS2 兼容性检查表（脚本加载顺序、Ruby 1.8 语义、Win32API 拦截、按键映射）
+3. 按 [兼容性清单](docs/rgss2-compatibility-checklist.md) 持续回填行为观察记录
 4. 授权到位后再接资源解码与真实素材，替换占位实现
 
 ## 许可与免责
