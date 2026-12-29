@@ -1,21 +1,23 @@
 # changed-special-runtime（Java 17 原型）
 
-用 Java 重写《Changed - Special》模组运行时的**可模组化原型**。当前阶段只做运行时基座：
-模组发现、元数据、依赖排序、生命周期、事件总线、资源命名空间、帧循环与平台抽象。
+用 Java 重写《Changed - Special》模组运行时的**可模组化原型**。当前阶段包含两部分：
+
+- **运行时基座**：模组发现、元数据、依赖排序、生命周期、事件总线、资源命名空间、帧循环与平台抽象；
+- **占位原型场景**：固定 640×480 逻辑画面，17×13 瓦片网格地图、四向移动、墙体碰撞、踩事件格弹出文本框，全部用色块与占位文本绘制。
 
 **不含任何原版素材**：仓库里没有 Changed Special 的图片、音频、脚本、地图或数据文件；
-示例模组只带一段占位文本。拿到授权后，才通过资源层接入真实素材。
+示例模组只带一个占位文本资源。拿到授权后，才通过资源层接入真实素材。
 
 ## 模块
 
 | 模块 | 职责 | 谁能依赖它 |
 | --- | --- | --- |
-| `changed-api` | 模组面向的稳定 API：`@Mod`、`ModEntrypoint`、`ModContext`、事件、资源定位、语义版本 | 模组、core、game |
+| `changed-api` | 模组面向的稳定 API：`@Mod`、`ModEntrypoint`、`ModContext`、事件、资源定位、语义版本 | 模组、loader-spi、core、game |
 | `changed-loader-spi` | 加载器 SPI：`ModSource`、`ModLocator`、`ModMetadataReader`、`ModInstantiator` | core、game |
 | `changed-platform` | 平台抽象：`Graphics`、`Input`、`Window`、`Audio`、`Storage`、`PlatformBackend` | core、desktop、game |
 | `changed-core` | 私有运行时：JSON 元数据解析、依赖排序、加载流水线、事件总线、资源管理、帧循环 | game（模组不可见） |
-| `changed-desktop` | 桌面后端：`headless` 无窗口/无音频设备（CI 与自动化测试），以及 `libgdx`（LWJGL3）窗口后端，二者实现同一套平台 SPI | game（运行时） |
-| `changed-game` | 宿主入口：后端选择、模组加载、占位场景更新与绘制、固定帧数运行、干净退出 | — |
+| `changed-desktop` | 桌面后端：`headless` 无窗口/无音频设备（CI 与自动化测试），以及 `libgdx`（libGDX 1.12.1 / LWJGL3）窗口后端，二者实现同一套平台 SPI | game（运行时） |
+| `changed-game` | 宿主入口：后端选择、模组加载、占位场景更新与绘制、按后端驱动帧循环、干净退出 | — |
 | `mods/example-mod` | 示例模组，只依赖 `changed-api` | — |
 
 ## 硬性约束
@@ -29,6 +31,8 @@
 
 ## 常用命令
 
+需要 JDK 17；Gradle 由 wrapper 提供，无需本地安装 Gradle。Windows 下把 `./gradlew` 换成 `gradlew.bat`。
+
 ```bash
 ./gradlew build                     # 编译 + 全部单元测试 + 打包
 ./gradlew javadoc                   # 严格 doclint 校验公共 API 注释
@@ -39,9 +43,6 @@
 
 宿主参数：`--backend=<headless|gdx>` 选择后端（默认 `headless`）；`--mods=<dir>` 指定模组目录；
 `--ticks=<n>` 无头后端运行帧数（默认 60，gdx 后端运行到关闭窗口为止）；`--help` 查看用法。
-
-占位原型场景：固定逻辑画面 640×480，17×13 瓦片地图、四向移动、墙体碰撞、踩事件格弹出占位文本框；
-全部用色块与占位文本绘制，不加载任何图片或音频素材。
 
 ## 加载流水线
 
@@ -60,7 +61,7 @@ locate → 解析 mod.json → apiVersion 门禁 → 依赖排序（Kahn，含�
   Windows `%APPDATA%\ChangedJava`，macOS `~/Library/Application Support/ChangedJava`，
   Linux `${XDG_DATA_HOME:-~/.local/share}/ChangedJava`
 - 资源统一 `namespace:path`，路径全小写、禁用 `..` 与空段，避免大小写敏感文件系统上的“Windows 能跑、Linux 找不到”
-- 后端实现同一套 SPI：`headless`（无窗口、无音频设备，可在 CI 跑完整流程）与 `libgdx`（LWJGL3 窗口、占位渲染，Windows/Linux/macOS 三端由 LWJGL3 原生库按平台选择）
+- 后端实现同一套 SPI：`headless`（无窗口、无音频设备，可在 CI 跑完整流程）与 `libgdx`（libGDX 1.12.1 / LWJGL3 窗口、占位渲染，Windows/Linux/macOS 三端由 LWJGL3 原生库按平台选择）
 
 ## 文档
 
