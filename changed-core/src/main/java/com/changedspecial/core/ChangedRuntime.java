@@ -85,7 +85,10 @@ public final class ChangedRuntime {
     }
 
     /**
-     * 推进一帧：轮询输入、开帧、广播 tick 事件、提交帧。
+     * 推进一帧：开帧、广播 tick 事件、提交帧，最后清空输入边沿。
+     *
+     * <p>边沿在帧末清理，保证本帧内产生的按下/松开事件能被本帧监听器读到；
+     * 按住状态跨帧保留。
      *
      * @param deltaSeconds 与上一帧的间隔秒数
      * @throws IllegalStateException 尚未启动或已关闭时抛出
@@ -97,11 +100,11 @@ public final class ChangedRuntime {
         if (shutdown) {
             throw new IllegalStateException("runtime is already shut down");
         }
-        backend.input().poll();
         backend.graphics().beginFrame();
         backend.graphics().clear(0xFF000000);
         events.publish(new GameTickEvent(ticks, deltaSeconds));
         backend.graphics().endFrame();
+        backend.input().poll();
         ticks++;
     }
 

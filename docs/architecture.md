@@ -26,7 +26,8 @@
               └──────┬─────┴───────┬──────────┘
                           changed-core
                        ┌────────┴────────┐
-                changed-desktop      changed-game
+              changed-desktop    changed-desktop-gdx
+                                       changed-game
                                        ▲
                             mods/example-mod ── 只依赖 changed-api
 ```
@@ -37,8 +38,9 @@
 | `changed-loader-spi` | `changed-api` | 来源、发现器、元数据解析器、实例化器的 SPI 契约 | core、game |
 | `changed-platform` | 无 | 图形、输入、音频、存储路径抽象，不绑定任何后端 | core、desktop、game |
 | `changed-core` | `api`、`platform`、`loader-spi` | 加载流水线、排序、事件总线、资源管理、运行时门面 | 仅 game 组装使用 |
-| `changed-desktop` | `platform` | 无头后端实现；真实图形后端后续接入同一 SPI | game（运行时） |
-| `changed-game` | `core`、`platform`、`api`、`loader-spi`，运行时引入 `desktop` | 宿主入口、后端发现、固定帧数运行、退出清理 | — |
+| `changed-desktop` | `platform` | 无头后端实现，供 CI 与自动化测试 | game（运行时） |
+| `changed-desktop-gdx` | `platform`、`changed-desktop` | libGDX（LWJGL3）窗口后端：占位色块/文本渲染、按键映射 | game（运行时） |
+| `changed-game` | `core`、`platform`、`api`、`loader-spi`、两个桌面后端 | 宿主入口、后端选择、占位场景更新与绘制、退出清理 | — |
 | `mods/example-mod` | `changed-api` | 示例模组，演示 API 用法 | — |
 
 ## 3. 可见性边界（红线）
@@ -124,11 +126,16 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 | `Input` | 按住 / 刚按下 / 刚松开三类边沿状态，每帧 `poll()` | 语义键见 `InputKey`，物理按键到语义键的映射表属于后端 |
 | `Audio` | 短音效、背景音乐、停止、音量 | 解码方式由后端决定 |
 | `Storage` | 存档、配置、模组目录路径的解析与创建 | 业务代码不拼接平台路径 |
-| `PlatformBackend` | 聚合上述子系统的后端入口 | 通过 `META-INF/services` 由宿主发现 |
+| `PlatformBackend` | 聚合上述子系统的后端入口 | 宿主按 `--backend` 显式选择 |
 
-**后端替换路径**：新增一个实现 `PlatformBackend` 的后端，在桌面模块的
-`META-INF/services` 中登记；核心与模组代码不需要改动。当前 `changed-desktop` 只提供
-`HeadlessBackend`（无窗口、无音频设备），用于 CI 与自动化测试跑完整流程。
+**后端现状**：
+
+- `changed-desktop`：`HeadlessBackend`，无窗口、无音频设备，用于 CI 与自动化测试跑完整流程。
+- `changed-desktop-gdx`：libGDX（LWJGL3）后端，窗口内按 544×416 逻辑分辨率绘制占位色块与文本；
+  输入经 `KeyMapping` 映射到语义键；音频暂为占位记录。libGDX 拥有自己的渲染循环，
+  宿主通过 `attachFrameDriver` 注入每帧回调，由后端监听器在 `render()` 中驱动运行时 tick。
+
+**后端替换路径**：新增一个实现 `PlatformBackend` 的后端，核心与模组代码不需要改动。
 
 ## 8. 存储路径约定
 
@@ -156,7 +163,8 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
   - `changed-api`：版本解析、元数据校验、定位符合法性、空实现总线；
   - `changed-loader-spi` / `changed-core`：元数据解析、排序规则、加载流水线、事件总线、资源管理；
   - `changed-desktop`：无头后端的输入边沿、帧统计、三端路径规则；
-  - `changed-game`：宿主参数解析、空模组目录启停、损坏来源隔离。
+  - `changed-game`：宿主参数解析、空模组目录启停、损坏来源隔离，以及占位场景的地图碰撞、移动、事件触发与文本框开合。
+  - `changed-desktop-gdx`：窗口相关行为绑定 GL 上下文，不在自动化测试内实例化；映射表与占位逻辑随后端编译校验。
 - 命令：
 
   ```bash

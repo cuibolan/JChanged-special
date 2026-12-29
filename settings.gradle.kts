@@ -6,6 +6,7 @@ include(
     "changed-platform",
     "changed-core",
     "changed-desktop",
+    "changed-desktop-gdx",
     "changed-game",
     "mods:example-mod",
 )

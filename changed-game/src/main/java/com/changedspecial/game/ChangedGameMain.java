@@ -1,27 +1,30 @@
 package com.changedspecial.game;
 
 import com.changedspecial.api.ModContainer;
+import com.changedspecial.api.event.GameTickEvent;
 import com.changedspecial.core.ChangedRuntime;
 import com.changedspecial.core.internal.loading.DirectoryModLocator;
+import com.changedspecial.desktop.HeadlessBackend;
+import com.changedspecial.desktop.gdx.GdxBackend;
+import com.changedspecial.game.proto.PrototypeScene;
 import com.changedspecial.loader.spi.ModLocator;
 import com.changedspecial.platform.PlatformBackend;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.ServiceLoader;
 import java.util.function.Consumer;
 
 /**
- * 宿主入口：发现平台后端、加载模组、跑固定帧数后干净退出。
+ * 宿主入口：选择平台后端、加载模组、驱动帧循环、干净退出。
  *
- * <p>原型阶段不做窗口交互与真实游戏内容，这个入口只验证整条链路可用：
- * 后端发现 → 模组加载 → 帧循环 → 卸载。
+ * <p>原型阶段跑一条占位场景链路：后端发现 → 模组加载 → 场景更新与绘制 → 卸载。
  *
  * <p>支持的参数：
  * <ul>
  *   <li>{@code --mods=<dir>}：从指定目录加载模组，跳过用户数据目录</li>
- *   <li>{@code --ticks=<n>}：运行多少帧后退出，默认 60</li>
+ *   <li>{@code --ticks=<n>}：无头后端运行多少帧后退出，默认 60</li>
+ *   <li>{@code --backend=<headless|gdx>}：选择平台后端，默认 headless</li>
  *   <li>{@code --help}：打印用法</li>
  * </ul>
  */
@@ -66,21 +69,37 @@ public final class ChangedGameMain {
             return 0;
         }
 
-        PlatformBackend backend = discoverBackend(log);
-        if (backend == null) {
-            log.accept("no PlatformBackend implementation found on the classpath");
-            return 1;
+        PlatformBackend backend;
+        try {
+            backend = resolveBackend(options.backend, log);
+        } catch (IllegalArgumentException e) {
+            log.accept("invalid arguments: " + e.getMessage());
+            log.accept(usage());
+            return 2;
         }
 
         ChangedRuntime runtime = null;
         try {
             ModLocator locator = resolveLocator(options, backend, log);
             runtime = new ChangedRuntime(backend, locator, log);
-            List<ModContainer> mods = runtime.start();
+            ChangedRuntime held = runtime;
+            List<ModContainer> mods = held.start();
             log.accept("discovered " + mods.size() + " mod(s)");
 
-            for (int i = 0; i < options.ticks; i++) {
-                runtime.tick(1.0 / 60.0);
+            PrototypeScene scene = new PrototypeScene();
+            held.events().subscribe(GameTickEvent.class, event -> {
+                scene.update(backend.input());
+                scene.draw(backend.graphics());
+            });
+
+            if ("gdx".equals(options.backend)) {
+                GdxBackend gdx = (GdxBackend) backend;
+                gdx.attachFrameDriver(() -> held.tick(1.0 / 60.0));
+                gdx.run();
+            } else {
+                for (int i = 0; i < options.ticks; i++) {
+                    held.tick(1.0 / 60.0);
+                }
             }
             return 0;
         } catch (RuntimeException e) {
@@ -103,9 +122,10 @@ public final class ChangedGameMain {
     public static String usage() {
         return """
                 changed-game (prototype host)
-                  --mods=<dir>   load mods from <dir> instead of the platform mod directory
-                  --ticks=<n>    run <n> frames before exiting (default %d)
-                  --help         print this message
+                  --mods=<dir>      load mods from <dir> instead of the platform mod directory
+                  --ticks=<n>       run <n> frames before exiting (headless only, default %d)
+                  --backend=<name>  select platform backend: headless | gdx (default headless)
+                  --help            print this message
                 """.formatted(DEFAULT_TICKS);
     }
 
@@ -124,13 +144,14 @@ public final class ChangedGameMain {
         return new DirectoryModLocator(mods);
     }
 
-    private static PlatformBackend discoverBackend(Consumer<String> log) {
-        for (PlatformBackend backend : ServiceLoader.load(PlatformBackend.class,
-                ChangedGameMain.class.getClassLoader())) {
-            log.accept("platform backend: " + backend.name());
-            return backend;
-        }
-        return null;
+    private static PlatformBackend resolveBackend(String name, Consumer<String> log) {
+        PlatformBackend backend = switch (name) {
+            case "headless" -> new HeadlessBackend();
+            case "gdx" -> new GdxBackend();
+            default -> throw new IllegalArgumentException("unknown backend: " + name);
+        };
+        log.accept("platform backend: " + backend.name());
+        return backend;
     }
 
     /** 解析后的命令行选项。 */
@@ -139,17 +160,20 @@ public final class ChangedGameMain {
         private final Path modsDirectory;
         private final int ticks;
         private final boolean help;
+        private final String backend;
 
-        private Options(Path modsDirectory, int ticks, boolean help) {
+        private Options(Path modsDirectory, int ticks, boolean help, String backend) {
             this.modsDirectory = modsDirectory;
             this.ticks = ticks;
             this.help = help;
+            this.backend = backend;
         }
 
         static Options parse(String[] args) {
             Path mods = null;
             int ticks = DEFAULT_TICKS;
             boolean help = false;
+            String backend = "headless";
             if (args != null) {
                 for (String arg : args) {
                     String value = arg == null ? "" : arg.trim();
@@ -168,13 +192,17 @@ public final class ChangedGameMain {
                         ticks = parseTicks(value.substring("--ticks=".length()));
                         continue;
                     }
+                    if (value.startsWith("--backend=")) {
+                        backend = parseBackend(value.substring("--backend=".length()));
+                        continue;
+                    }
                     throw new IllegalArgumentException("unknown argument: " + value);
                 }
             }
             if (ticks < 0) {
                 throw new IllegalArgumentException("--ticks must not be negative");
             }
-            return new Options(mods, ticks, help);
+            return new Options(mods, ticks, help, backend);
         }
 
         private static int parseTicks(String raw) {
@@ -183,6 +211,14 @@ public final class ChangedGameMain {
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException("--ticks expects an integer, got '" + raw + "'");
             }
+        }
+
+        private static String parseBackend(String raw) {
+            String value = raw.trim();
+            if ("headless".equals(value) || "gdx".equals(value)) {
+                return value;
+            }
+            throw new IllegalArgumentException("--backend expects headless or gdx, got '" + raw + "'");
         }
     }
 }

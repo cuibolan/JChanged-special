@@ -9,7 +9,8 @@ dependencies {
     implementation(project(":changed-platform"))
     implementation(project(":changed-api"))
     implementation(project(":changed-loader-spi"))
-    runtimeOnly(project(":changed-desktop"))
+    implementation(project(":changed-desktop"))
+    implementation(project(":changed-desktop-gdx"))
 }
 
 application {
