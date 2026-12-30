@@ -76,4 +76,32 @@ class ChangedGameMainTest {
         assertEquals(0, exitCode);
         assertTrue(logs.stream().anyMatch(line -> line.contains("skipping mod source")));
     }
+
+    @Test
+    @DisplayName("未导入资源时进入占位场景并提示指定安装目录")
+    void placeholderPromptWhenNotImported(@TempDir Path modsDir) {
+        List<String> logs = new ArrayList<>();
+
+        int exitCode = ChangedGameMain.run(new String[]{
+                "--mods=" + modsDir, "--ticks=1"
+        }, logs::add);
+
+        assertEquals(0, exitCode);
+        assertTrue(logs.stream().anyMatch(line -> line.contains("no imported original resources found")));
+        assertTrue(logs.stream().anyMatch(line -> line.contains("--install-dir")));
+    }
+
+    @Test
+    @DisplayName("导入失败只记录清晰错误并回退占位场景，不崩溃")
+    void importFailureFallsBackToPlaceholder(@TempDir Path modsDir, @TempDir Path installDir) {
+        List<String> logs = new ArrayList<>();
+
+        int exitCode = ChangedGameMain.run(new String[]{
+                "--mods=" + modsDir, "--install-dir=" + installDir, "--ticks=1"
+        }, logs::add);
+
+        assertEquals(0, exitCode);
+        assertTrue(logs.stream().anyMatch(line -> line.contains("resource import failed")));
+        assertTrue(logs.stream().anyMatch(line -> line.contains("no imported original resources found")));
+    }
 }

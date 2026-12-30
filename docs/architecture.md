@@ -113,7 +113,27 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
   - 禁止 `..`、空段（连续 `/`、首尾 `/`），避免跨目录与大小写敏感文件系统上的兼容问题。
 - 命名空间到类加载器的映射在模组初始化成功后注册；
   模组读取自己包内资源时使用 `metadata.id()` 作为命名空间。
-- 资源不存在抛 `ResourceNotFoundException`；`ResourceManager` 只暴露流，不暴露文件系统路径。
+- 引擎资源命名空间固定为 `changed`，由资源导入器从用户指定的安装目录解包到用户数据目录；
+  模组与宿主都只能经由 `ResourceManager` 读资源，接口不暴露磁盘路径，也拿不到文件句柄之外的文件系统能力。
+- 资源不存在抛 `ResourceNotFoundException`；`ResourceManager` 只暴露流与只读索引视图。
+
+### 资源导入链路
+
+`changed-core.internal.resource` 包（内部实现，不属于模组 API）：
+
+| 组件 | 职责 |
+| --- | --- |
+| `ResourceImporter` | 接收用户指定的 Changed 安装目录，读取 `Game.rgss2a` 并解包到 `Storage.assetDirectory()`；不联网、不下载；导入失败抛 `ResourceImportException`，宿主回退占位场景 |
+| `StorageResourceManager` | 以用户数据资源目录为后端的只读资源管理器；目录缺失或未导入时所有查询返回空 |
+| `ClasspathResourceManager` | 模组类加载器侧资源管理器，按模组标识注册命名空间 |
+| `CompositeResourceManager` | 合并模组侧与引擎侧资源：先查模组命名空间，未命中再回退引擎资源，列表去重 |
+
+- 导入清单写入资源目录下的 `import.json`：来源归档、安装目录、游戏版本（探测不到记 `unknown`）、
+  导入时间（ISO-8601）、文件数、归档整体 SHA-256 校验和与逐条目校验和。
+- 已存在导入且未强制重导时跳过解包；`--force-import` 清空旧资源后重建。
+- 原型阶段归档按占位 ZIP 格式读取；真实 RGSS2a 加密归档的解码待取得授权后实现，
+  当前链路只走通“选目录 → 读取归档 → 索引到存储 → 管理器只读访问”的骨架。
+- 合规边界：原版素材只落在本机用户数据目录，不打包进仓库或 Release；仓库内不附带任何原版图片、音频、脚本、地图或数据。
 
 ## 7. 平台抽象
 
@@ -125,7 +145,8 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 | `Input` | 按住 / 刚按下 / 刚松开三类边沿状态，每帧 `poll()` | 语义键见 `InputKey`，物理按键到语义键的映射表属于后端 |
 | `Window` | 标题、逻辑宽高、打开状态、改标题与关闭请求 | 标题在创建时写入后端配置；关闭经后端生命周期回收 |
 | `Audio` | 短音效、背景音乐、停止、音量 | 解码方式由后端决定 |
-| `Storage` | 存档、配置、模组目录路径的解析与创建 | 业务代码不拼接平台路径 |
+| `Storage` | 存档、配置、模组、资源目录路径的解析与创建 | 业务代码不拼接平台路径 |
+| `FilePicker` | 目录选择对话框 SPI | 无头后端返回空；桌面图形后端用 Swing 目录选择器，三端共用 |
 | `PlatformBackend` | 聚合上述子系统的后端入口 | 宿主按 `--backend` 显式选择 |
 
 **后端现状**：
@@ -148,7 +169,8 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 | macOS | `~/Library/Application Support/ChangedJava` |
 | Linux | `${XDG_DATA_HOME:-~/.local/share}/ChangedJava` |
 
-存档、配置、模组分别位于根目录下的 `saves`、`config`、`mods`。
+存档、配置、模组分别位于根目录下的 `saves`、`config`、`mods`；已导入的授权资源在 `assets` 子目录，
+由 `ResourceImporter` 写入，模组不直接访问该目录。
 
 ## 9. 版本与兼容规则
 
@@ -163,6 +185,7 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 - 测试分层：
   - `changed-api`：版本解析、元数据校验、定位符合法性、空实现总线；
   - `changed-loader-spi` / `changed-core`：元数据解析、排序规则、加载流水线、事件总线、资源管理；
+  - `changed-core` 的资源导入：占位归档模拟导入与回读、清单读写、已导入跳过、强制重导、校验和核对，未导入时 API 返回空，目录缺失 / 归档缺失 / 损坏 / 路径穿越的失败隔离；
   - `changed-desktop`：无头后端的输入边沿、帧统计、三端路径规则，以及 Window SPI 的标题/尺寸/打开状态与关闭幂等；
   - `changed-desktop` 的 `GdxBackend`：窗口行为绑定 GL 上下文，不在自动化测试内实例化；映射表与占位逻辑随后端编译校验。
   - `changed-game`：宿主参数解析、空模组目录启停、损坏来源隔离，以及占位场景的地图碰撞、移动、事件触发与文本框开合。

@@ -26,6 +26,13 @@ class PrototypeSceneTest {
     }
 
     @Test
+    @DisplayName("导入提示横幅可按资源导入状态开关")
+    void importPromptToggleable() {
+        assertFalse(new PrototypeScene().showingImportPrompt());
+        assertTrue(new PrototypeScene(true).showingImportPrompt());
+    }
+
+    @Test
     @DisplayName("墙体与地图边界不可通行")
     void wallsAndBoundsBlocked() {
         PrototypeMap map = PrototypeMap.defaultMap();

@@ -20,6 +20,7 @@ class DesktopStorageTest {
         assertEquals(Path.of("C:/Users/tester/AppData/Roaming/ChangedJava/saves"), storage.saveDirectory());
         assertEquals(Path.of("C:/Users/tester/AppData/Roaming/ChangedJava/config"), storage.configDirectory());
         assertEquals(Path.of("C:/Users/tester/AppData/Roaming/ChangedJava/mods"), storage.modDirectory());
+        assertEquals(Path.of("C:/Users/tester/AppData/Roaming/ChangedJava/assets"), storage.assetDirectory());
     }
 
     @Test

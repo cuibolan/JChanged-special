@@ -90,9 +90,15 @@ public final class DesktopStorage implements Storage {
     }
 
     @Override
+    public Path assetDirectory() {
+        return root.resolve("assets");
+    }
+
+    @Override
     public void ensureDirectories() throws IOException {
         Files.createDirectories(saveDirectory());
         Files.createDirectories(configDirectory());
         Files.createDirectories(modDirectory());
+        Files.createDirectories(assetDirectory());
     }
 }

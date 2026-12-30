@@ -9,6 +9,8 @@ import com.changedspecial.core.internal.loading.JsonModMetadataReader;
 import com.changedspecial.core.internal.loading.ServiceLoaderModInstantiator;
 import com.changedspecial.core.internal.mod.ModManager;
 import com.changedspecial.core.internal.resource.ClasspathResourceManager;
+import com.changedspecial.core.internal.resource.CompositeResourceManager;
+import com.changedspecial.core.internal.resource.StorageResourceManager;
 import com.changedspecial.loader.spi.ModLocator;
 import com.changedspecial.platform.PlatformBackend;
 
@@ -57,7 +59,10 @@ public final class ChangedRuntime {
         this.backend = Objects.requireNonNull(backend, "backend");
         this.log = Objects.requireNonNull(log, "log");
         this.events = new SimpleEventBus(message -> log.accept("[events] " + message));
-        ClasspathResourceManager resources = new ClasspathResourceManager();
+        ClasspathResourceManager classpath = new ClasspathResourceManager();
+        StorageResourceManager engineResources =
+                new StorageResourceManager(backend.storage().assetDirectory());
+        CompositeResourceManager resources = new CompositeResourceManager(classpath, engineResources);
         ModLocator effectiveLocator = locator == null
                 ? new DirectoryModLocator(backend.storage().modDirectory())
                 : locator;

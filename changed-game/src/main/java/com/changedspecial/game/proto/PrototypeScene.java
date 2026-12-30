@@ -20,19 +20,23 @@ public final class PrototypeScene {
     private static final int TEXTBOX_COLOR = 0xDD111118;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
 
-    private static final String EVENT_TEXT = "占位文本：你触发了一个事件。";
+    private static final String EVENT_TEXT = "Placeholder: you triggered an event.";
+    private static final String PROMPT_TITLE = "Original assets not imported; running placeholder prototype.";
+    private static final String PROMPT_HINT = "Pass --install-dir=<dir> to import from the Changed installation directory.";
+    private static final int PROMPT_BANNER_COLOR = 0xDD1A222B;
 
     private final PrototypeMap map;
+    private final boolean showImportPrompt;
     private int playerCol;
     private int playerRow;
     private boolean textboxOpen;
     private boolean eventTriggered;
 
     /**
-     * 使用内置默认地图构造场景。
+     * 使用内置默认地图构造场景，不显示资源导入提示。
      */
     public PrototypeScene() {
-        this(PrototypeMap.defaultMap());
+        this(false);
     }
 
     /**
@@ -41,9 +45,29 @@ public final class PrototypeScene {
      * @param map 占位地图
      */
     public PrototypeScene(PrototypeMap map) {
+        this(map, false);
+    }
+
+    /**
+     * 显式指定地图与是否显示资源导入提示。
+     *
+     * @param map               占位地图
+     * @param showImportPrompt  未导入资源时在画面顶部显示导入提示横幅
+     */
+    public PrototypeScene(PrototypeMap map, boolean showImportPrompt) {
         this.map = map;
+        this.showImportPrompt = showImportPrompt;
         this.playerCol = map.startCol();
         this.playerRow = map.startRow();
+    }
+
+    /**
+     * 使用内置默认地图并指定是否显示导入提示。
+     *
+     * @param showImportPrompt 未导入资源时显示导入提示横幅
+     */
+    public PrototypeScene(boolean showImportPrompt) {
+        this(PrototypeMap.defaultMap(), showImportPrompt);
     }
 
     /**
@@ -110,6 +134,12 @@ public final class PrototypeScene {
                 playerRow * PrototypeMap.TILE_SIZE + 4,
                 PrototypeMap.TILE_SIZE - 8, PrototypeMap.TILE_SIZE - 8, PLAYER_COLOR);
 
+        if (showImportPrompt) {
+            graphics.fillRect(16, 12, graphics.width() - 32, 56, PROMPT_BANNER_COLOR);
+            graphics.drawText(PROMPT_TITLE, 28, 34, TEXT_COLOR);
+            graphics.drawText(PROMPT_HINT, 28, 56, TEXT_COLOR);
+        }
+
         if (textboxOpen) {
             int boxY = graphics.height() - 112;
             graphics.fillRect(16, boxY, graphics.width() - 32, 80, TEXTBOX_COLOR);
@@ -151,6 +181,15 @@ public final class PrototypeScene {
      */
     public boolean eventTriggered() {
         return eventTriggered;
+    }
+
+    /**
+     * 是否显示资源导入提示横幅。
+     *
+     * @return 显示提示返回 {@code true}
+     */
+    public boolean showingImportPrompt() {
+        return showImportPrompt;
     }
 
     /** 测试辅助：把玩家放到指定格，不经过碰撞校验。 */

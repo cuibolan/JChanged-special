@@ -10,6 +10,8 @@ import com.changedspecial.api.event.ModLoadedEvent;
 import com.changedspecial.core.internal.event.SimpleEventBus;
 import com.changedspecial.core.internal.loading.JsonModMetadataReader;
 import com.changedspecial.core.internal.resource.ClasspathResourceManager;
+import com.changedspecial.core.internal.resource.CompositeResourceManager;
+import com.changedspecial.core.internal.resource.StorageResourceManager;
 import com.changedspecial.core.testing.InMemoryModSource;
 import com.changedspecial.core.testing.ModJson;
 import com.changedspecial.loader.spi.ModLoadException;
@@ -18,6 +20,7 @@ import com.changedspecial.loader.spi.ModSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -127,7 +130,8 @@ class ModManagerTest {
                 new JsonModMetadataReader(),
                 (source, metadata) -> new WrongDeclaredEntrypoint(),
                 new SimpleEventBus(),
-                new ClasspathResourceManager(),
+                new CompositeResourceManager(new ClasspathResourceManager(),
+                        new StorageResourceManager(Path.of("build", "test-resources"))),
                 message -> {
                 });
 
@@ -216,7 +220,8 @@ class ModManagerTest {
                 new JsonModMetadataReader(),
                 (source, metadata) -> new RecordingEntrypoint(metadata.id(), order, failIds.contains(metadata.id())),
                 new SimpleEventBus(),
-                new ClasspathResourceManager(),
+                new CompositeResourceManager(new ClasspathResourceManager(),
+                        new StorageResourceManager(Path.of("build", "test-resources"))),
                 message -> {
                 });
     }

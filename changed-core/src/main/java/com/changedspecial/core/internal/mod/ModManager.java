@@ -14,7 +14,7 @@ import com.changedspecial.api.event.ModLoadedEvent;
 import com.changedspecial.core.internal.loading.DependencySorter;
 import com.changedspecial.core.internal.loading.SortResult;
 import com.changedspecial.core.internal.log.PrefixedModLogger;
-import com.changedspecial.core.internal.resource.ClasspathResourceManager;
+import com.changedspecial.core.internal.resource.CompositeResourceManager;
 import com.changedspecial.loader.spi.ModInstantiator;
 import com.changedspecial.loader.spi.ModLoadException;
 import com.changedspecial.loader.spi.ModLocator;
@@ -46,7 +46,7 @@ public final class ModManager {
     private final ModMetadataReader metadataReader;
     private final ModInstantiator instantiator;
     private final EventBus events;
-    private final ClasspathResourceManager resources;
+    private final CompositeResourceManager resources;
     private final Consumer<String> log;
 
     private final List<ModRecord> records = new ArrayList<>();
@@ -61,14 +61,14 @@ public final class ModManager {
      * @param metadataReader 元数据解析器
      * @param instantiator   入口点实例化策略
      * @param events         事件总线
-     * @param resources      资源管理器，用于注册模组命名空间
+     * @param resources      复合资源管理器，用于注册模组命名空间并暴露引擎资源
      * @param log            宿主日志输出
      */
     public ModManager(ModLocator locator,
                       ModMetadataReader metadataReader,
                       ModInstantiator instantiator,
                       EventBus events,
-                      ClasspathResourceManager resources,
+                      CompositeResourceManager resources,
                       Consumer<String> log) {
         this.locator = Objects.requireNonNull(locator, "locator");
         this.metadataReader = Objects.requireNonNull(metadataReader, "metadataReader");

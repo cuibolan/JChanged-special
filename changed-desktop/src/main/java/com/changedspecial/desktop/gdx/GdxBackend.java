@@ -4,7 +4,9 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.changedspecial.desktop.DesktopStorage;
+import com.changedspecial.desktop.SwingDirectoryPicker;
 import com.changedspecial.platform.Audio;
+import com.changedspecial.platform.FilePicker;
 import com.changedspecial.platform.Graphics;
 import com.changedspecial.platform.Input;
 import com.changedspecial.platform.PlatformBackend;
@@ -32,6 +34,7 @@ public final class GdxBackend implements PlatformBackend {
     private final GdxAudio audio;
     private final GdxWindow window;
     private final Storage storage;
+    private final FilePicker filePicker;
 
     private Runnable frameDriver;
     private boolean closed;
@@ -54,6 +57,7 @@ public final class GdxBackend implements PlatformBackend {
         this.audio = new GdxAudio();
         this.window = new GdxWindow("Changed Special prototype", LOGICAL_WIDTH, LOGICAL_HEIGHT);
         this.storage = storage;
+        this.filePicker = new SwingDirectoryPicker();
     }
 
     /**
@@ -104,6 +108,11 @@ public final class GdxBackend implements PlatformBackend {
     @Override
     public Storage storage() {
         return storage;
+    }
+
+    @Override
+    public FilePicker filePicker() {
+        return filePicker;
     }
 
     /**

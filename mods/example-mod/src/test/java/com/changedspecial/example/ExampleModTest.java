@@ -106,6 +106,11 @@ class ExampleModTest {
                 resourcesReads++;
                 return new ByteArrayInputStream("hello from placeholder\n".getBytes(StandardCharsets.UTF_8));
             }
+
+            @Override
+            public List<ResourceLocation> list(String namespace) {
+                return List.of();
+            }
         };
 
         private boolean exists = true;

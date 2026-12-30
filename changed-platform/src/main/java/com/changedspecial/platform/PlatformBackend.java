@@ -51,6 +51,13 @@ public interface PlatformBackend extends AutoCloseable {
     Storage storage();
 
     /**
+     * 目录选择子系统。
+     *
+     * @return 文件选择接口
+     */
+    FilePicker filePicker();
+
+    /**
      * 释放后端持有的系统资源，幂等。
      */
     @Override

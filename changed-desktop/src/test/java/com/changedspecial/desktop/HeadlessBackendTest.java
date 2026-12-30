@@ -52,6 +52,11 @@ class HeadlessBackendTest {
         }
 
         @Override
+        public Path assetDirectory() {
+            return root.resolve("assets");
+        }
+
+        @Override
         public void ensureDirectories() {
             // 测试不创建真实目录。
         }

@@ -6,6 +6,7 @@ import com.changedspecial.api.ResourceNotFoundException;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -75,6 +76,15 @@ public final class ClasspathResourceManager implements ResourceManager {
             throw new ResourceNotFoundException(location);
         }
         return stream.get();
+    }
+
+    @Override
+    public List<ResourceLocation> list(String namespace) {
+        // 模组包内资源不在类加载器层做全量枚举；后续按模组清单索引后再补充。
+        if (namespace == null || namespace.isBlank() || !namespaces.containsKey(namespace)) {
+            return List.of();
+        }
+        return List.of();
     }
 
     private Optional<InputStream> resolve(ResourceLocation location) {

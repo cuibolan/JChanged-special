@@ -133,6 +133,11 @@ class ChangedRuntimeTest {
         }
 
         @Override
+        public Path assetDirectory() {
+            return root.resolve("assets");
+        }
+
+        @Override
         public void ensureDirectories() throws IOException {
             // 测试不创建真实目录
         }

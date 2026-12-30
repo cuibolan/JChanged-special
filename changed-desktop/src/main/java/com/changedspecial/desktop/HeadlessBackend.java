@@ -1,6 +1,7 @@
 package com.changedspecial.desktop;
 
 import com.changedspecial.platform.Audio;
+import com.changedspecial.platform.FilePicker;
 import com.changedspecial.platform.Graphics;
 import com.changedspecial.platform.Input;
 import com.changedspecial.platform.PlatformBackend;
@@ -26,6 +27,7 @@ public final class HeadlessBackend implements PlatformBackend {
     private final HeadlessAudio audio;
     private final HeadlessWindow window;
     private final Storage storage;
+    private final FilePicker filePicker;
     private boolean closed;
 
     /**
@@ -48,6 +50,7 @@ public final class HeadlessBackend implements PlatformBackend {
         this.audio = new HeadlessAudio();
         this.window = new HeadlessWindow("Changed Special prototype", width, height);
         this.storage = storage;
+        this.filePicker = new HeadlessFilePicker();
     }
 
     @Override
@@ -78,6 +81,11 @@ public final class HeadlessBackend implements PlatformBackend {
     @Override
     public Storage storage() {
         return storage;
+    }
+
+    @Override
+    public FilePicker filePicker() {
+        return filePicker;
     }
 
     /**

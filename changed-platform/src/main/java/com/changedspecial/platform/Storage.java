@@ -33,6 +33,16 @@ public interface Storage {
     Path modDirectory();
 
     /**
+     * 已导入的授权资源目录。
+     *
+     * <p>由资源导入器从用户指定的安装目录解包写入；模组不直接访问本目录，
+     * 只能经由 {@code ResourceManager} 读取其中已索引的资源。
+     *
+     * @return 资源目录路径，可能尚不存在
+     */
+    Path assetDirectory();
+
+    /**
      * 确保上述目录存在。
      *
      * @throws IOException 创建失败时抛出

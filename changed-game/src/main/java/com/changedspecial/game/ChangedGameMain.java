@@ -4,6 +4,9 @@ import com.changedspecial.api.ModContainer;
 import com.changedspecial.api.event.GameTickEvent;
 import com.changedspecial.core.ChangedRuntime;
 import com.changedspecial.core.internal.loading.DirectoryModLocator;
+import com.changedspecial.core.internal.resource.ResourceImportException;
+import com.changedspecial.core.internal.resource.ResourceImportResult;
+import com.changedspecial.core.internal.resource.ResourceImporter;
 import com.changedspecial.desktop.HeadlessBackend;
 import com.changedspecial.desktop.gdx.GdxBackend;
 import com.changedspecial.game.proto.PrototypeScene;
@@ -23,6 +26,8 @@ import java.util.function.Consumer;
  * <p>支持的参数：
  * <ul>
  *   <li>{@code --mods=<dir>}：从指定目录加载模组，跳过用户数据目录</li>
+ *   <li>{@code --install-dir=<dir>}：从指定 Changed 安装目录导入授权资源；未提供时检查是否已导入</li>
+ *   <li>{@code --force-import}：忽略已有导入，强制重新解包</li>
  *   <li>{@code --ticks=<n>}：无头后端运行多少帧后退出，默认 60</li>
  *   <li>{@code --backend=<headless|gdx>}：选择平台后端，默认 headless</li>
  *   <li>{@code --help}：打印用法</li>
@@ -80,13 +85,14 @@ public final class ChangedGameMain {
 
         ChangedRuntime runtime = null;
         try {
+            boolean imported = ensureResources(backend, options, log);
             ModLocator locator = resolveLocator(options, backend, log);
             runtime = new ChangedRuntime(backend, locator, log);
             ChangedRuntime held = runtime;
             List<ModContainer> mods = held.start();
             log.accept("discovered " + mods.size() + " mod(s)");
 
-            PrototypeScene scene = new PrototypeScene();
+            PrototypeScene scene = new PrototypeScene(!imported);
             held.events().subscribe(GameTickEvent.class, event -> {
                 scene.update(backend.input());
                 scene.draw(backend.graphics());
@@ -122,11 +128,51 @@ public final class ChangedGameMain {
     public static String usage() {
         return """
                 changed-game (prototype host)
-                  --mods=<dir>      load mods from <dir> instead of the platform mod directory
-                  --ticks=<n>       run <n> frames before exiting (headless only, default %d)
-                  --backend=<name>  select platform backend: headless | gdx (default headless)
-                  --help            print this message
+                  --mods=<dir>       load mods from <dir> instead of the platform mod directory
+                  --install-dir=<dir> import original assets from the Changed installation directory
+                  --force-import      re-extract assets even when an import already exists
+                  --ticks=<n>        run <n> frames before exiting (headless only, default %d)
+                  --backend=<name>   select platform backend: headless | gdx (default headless)
+                  --help             print this message
                 """.formatted(DEFAULT_TICKS);
+    }
+
+    /**
+     * 检查资源是否已导入；必要时按用户指定的安装目录尝试导入。
+     *
+     * <p>导入失败只记录清晰错误并回退到占位场景，不让进程崩溃。
+     *
+     * @param backend 平台后端
+     * @param options 解析后的命令行选项
+     * @param log     日志输出
+     * @return 已存在可读取的导入资源返回 {@code true}，否则 {@code false}
+     */
+    private static boolean ensureResources(PlatformBackend backend, Options options, Consumer<String> log) {
+        ResourceImporter importer = new ResourceImporter(backend.storage());
+        boolean imported;
+        if (options.installDirectory != null) {
+            try {
+                ResourceImportResult result = importer.importFrom(options.installDirectory, options.forceImport);
+                if (result.skipped()) {
+                    log.accept("resources already imported; " + result.entryCount()
+                            + " entry(ies) kept as-is (pass --force-import to re-import)");
+                } else {
+                    log.accept("imported " + result.entryCount() + " resource(s) from "
+                            + options.installDirectory);
+                }
+                imported = true;
+            } catch (ResourceImportException e) {
+                log.accept("resource import failed: " + e.getMessage());
+                imported = importer.isImported();
+            }
+        } else {
+            imported = importer.isImported();
+        }
+        if (!imported) {
+            log.accept("no imported original resources found; placeholder scene is active. "
+                    + "Pass --install-dir=<dir> to import from the Changed installation directory.");
+        }
+        return imported;
     }
 
     private static ModLocator resolveLocator(Options options, PlatformBackend backend, Consumer<String> log) {
@@ -158,12 +204,17 @@ public final class ChangedGameMain {
     static final class Options {
 
         private final Path modsDirectory;
+        private final Path installDirectory;
+        private final boolean forceImport;
         private final int ticks;
         private final boolean help;
         private final String backend;
 
-        private Options(Path modsDirectory, int ticks, boolean help, String backend) {
+        private Options(Path modsDirectory, Path installDirectory, boolean forceImport,
+                        int ticks, boolean help, String backend) {
             this.modsDirectory = modsDirectory;
+            this.installDirectory = installDirectory;
+            this.forceImport = forceImport;
             this.ticks = ticks;
             this.help = help;
             this.backend = backend;
@@ -171,6 +222,8 @@ public final class ChangedGameMain {
 
         static Options parse(String[] args) {
             Path mods = null;
+            Path install = null;
+            boolean forceImport = false;
             int ticks = DEFAULT_TICKS;
             boolean help = false;
             String backend = "headless";
@@ -188,6 +241,14 @@ public final class ChangedGameMain {
                         mods = Path.of(value.substring("--mods=".length()));
                         continue;
                     }
+                    if (value.startsWith("--install-dir=")) {
+                        install = Path.of(value.substring("--install-dir=".length()));
+                        continue;
+                    }
+                    if ("--force-import".equals(value)) {
+                        forceImport = true;
+                        continue;
+                    }
                     if (value.startsWith("--ticks=")) {
                         ticks = parseTicks(value.substring("--ticks=".length()));
                         continue;
@@ -202,7 +263,7 @@ public final class ChangedGameMain {
             if (ticks < 0) {
                 throw new IllegalArgumentException("--ticks must not be negative");
             }
-            return new Options(mods, ticks, help, backend);
+            return new Options(mods, install, forceImport, ticks, help, backend);
         }
 
         private static int parseTicks(String raw) {
