@@ -22,6 +22,23 @@
 
 注意：URGE 的上游以 `Admenri/urge` 为准；`sxysxy/urge`、`mousep/urge` 是 fork 或镜像。
 
+### 归档解包与解码参考工具
+
+授权后处理 RGSS 归档（`.rgssad` / `.rgss2a` / `.rgss3a`）时的候选工具，仅作格式与算法对照，仓库不打包其二进制：
+
+| 工具 | 语言 / 形态 | 覆盖范围 | 许可证 | 定位 |
+| --- | --- | --- | --- | --- |
+| [uuksu/RPGMakerDecrypter](https://github.com/uuksu/RPGMakerDecrypter) | .NET 8 CLI（GUI 已停更） | XP / VX / VX Ace 归档，另支持 MV/MZ | MIT | 成熟参考实现，本机先用来核对素材清单与目录结构 |
+| [rpgm-archive-decrypter](https://github.com/RPG-Maker-Translation-Tools/rpgm-archive-decrypter)（`rpgmad`，Rust 重写） | Rust 库 + CLI | 同三系归档，可解包 / 加密，按 `xp/vx/vxace` 选格式 | WTFPL | 轻量备选，用于逐条对照归档头、密钥与条目压缩细节 |
+| RM-Toolkit | Ruby | 偏 `.rvdata` 脚本 / 数据转换 | — | 归档解包非主力，留到处理脚本与存档数据阶段再评估 |
+
+- 当前落地：`changed-core` 经 **JNA** 对接 rpgmard C 库（rpgmad，WTFPL）解码 RGSSAD 归档，
+  先只支持 Windows；`rpgmard.dll` 外置定位（`CHANGED_RPGMARD_DLL` / `changed.rpgmard.dll` / `tools/rpgmard/`），
+  不入库、不进 Release。选 JNA 而非 JNI：Java 侧直接映射 C 接口，免写 C 胶水与 MSVC 编译。
+- 路线取舍：长期优先在 `changed-core` 内实现 Java 原生读取器，不链入外部二进制；
+  其余备选是薄编排本机已有 CLI / 子进程调用，仓库与 Release 不带任何第三方可执行文件。
+- 合规不变：解码只发生在用户本机安装目录，不联网下载、不把原版素材入库或进 Release。
+
 ### 从 JRGSS 可对照的工程决策
 
 1. **分层路线成立**：Java 负责渲染/音频/输入，脚本层继续跑 Ruby；

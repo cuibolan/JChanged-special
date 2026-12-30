@@ -37,7 +37,7 @@
 | `changed-api` | 无 | 模组入口、上下文、事件、资源定位、语义版本、日志 | 模组、core、game |
 | `changed-loader-spi` | `changed-api` | 来源、发现器、元数据解析器、实例化器的 SPI 契约 | core、game |
 | `changed-platform` | 无 | 图形、输入、窗口、音频、存储路径抽象，不绑定任何后端 | core、desktop、game |
-| `changed-core` | `api`、`platform`、`loader-spi` | 加载流水线、排序、事件总线、资源管理、运行时门面 | 仅 game 组装使用 |
+| `changed-core` | `api`、`platform`、`loader-spi`、`jna`（可选原生桥接） | 加载流水线、排序、事件总线、资源管理、运行时门面 | 仅 game 组装使用 |
 | `changed-desktop` | `platform` | 桌面后端集合：`headless`（无窗口/无音频，CI 与自动化测试）与 `libgdx`（LWJGL3 窗口后端：占位色块/文本渲染、按键映射） | game（运行时） |
 | `changed-game` | `core`、`platform`、`api`、`loader-spi`、`changed-desktop` | 宿主入口、后端选择、占位场景更新与绘制、退出清理 | — |
 | `mods/example-mod` | `changed-api` | 示例模组，演示 API 用法 | — |
@@ -124,6 +124,9 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 | 组件 | 职责 |
 | --- | --- |
 | `ResourceImporter` | 接收用户指定的 Changed 安装目录，读取 `Game.rgss2a` 并解包到 `Storage.assetDirectory()`；不联网、不下载；导入失败抛 `ResourceImportException`，宿主回退占位场景 |
+| `ArchiveDecoder` | 归档解码器 SPI：按归档魔数分发，占位 ZIP 与原生 RGSSAD 两种实现可替换 |
+| `ZipArchiveDecoder` | 占位 ZIP 解码器；原型阶段跑通「读取归档 → 解包 → 索引」骨架 |
+| `RpgmardDecoder` | 经 JNA 对接 rpgmard C 库解码 RGSSAD 归档；**当前仅 Windows**，原生库外置、不入库、不进 Release |
 | `StorageResourceManager` | 以用户数据资源目录为后端的只读资源管理器；目录缺失或未导入时所有查询返回空 |
 | `ClasspathResourceManager` | 模组类加载器侧资源管理器，按模组标识注册命名空间 |
 | `CompositeResourceManager` | 合并模组侧与引擎侧资源：先查模组命名空间，未命中再回退引擎资源，列表去重 |
@@ -131,9 +134,12 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 - 导入清单写入资源目录下的 `import.json`：来源归档、安装目录、游戏版本（探测不到记 `unknown`）、
   导入时间（ISO-8601）、文件数、归档整体 SHA-256 校验和与逐条目校验和。
 - 已存在导入且未强制重导时跳过解包；`--force-import` 清空旧资源后重建。
-- 原型阶段归档按占位 ZIP 格式读取；真实 RGSS2a 加密归档的解码待取得授权后实现，
-  当前链路只走通“选目录 → 读取归档 → 索引到存储 → 管理器只读访问”的骨架。
-- 合规边界：原版素材只落在本机用户数据目录，不打包进仓库或 Release；仓库内不附带任何原版图片、音频、脚本、地图或数据。
+- 归档解码两条路径：非 RGSSAD 头部走占位 ZIP；`RGSSAD` 魔数走 `RpgmardDecoder`。原生解码器在
+  非 Windows 平台、或 Windows 下缺少 `rpgmard.dll` 时判为不可用，匹配到加密归档会抛出清晰错误并
+  回退占位场景，不崩溃。`rpgmard.dll` 经环境变量 `CHANGED_RPGMARD_DLL`、系统属性 `changed.rpgmard.dll`
+  或工作目录 `tools/rpgmard/` 定位；该目录已被 `.gitignore` 排除。
+- 原型阶段不接入真实素材；真实 RGSS2a 归档的条目名编码（Shift-JIS / GBK）解码、PE 版本资源解析待取得授权后补齐。
+- 合规边界：原版素材与原生库都只落在本机，不打包进仓库或 Release；仓库内不附带任何原版图片、音频、脚本、地图或数据。
 
 ## 7. 平台抽象
 
@@ -185,7 +191,7 @@ DISCOVERED ──onLoad 成功──▶ INITIALIZED ──unloadAll──▶ UNL
 - 测试分层：
   - `changed-api`：版本解析、元数据校验、定位符合法性、空实现总线；
   - `changed-loader-spi` / `changed-core`：元数据解析、排序规则、加载流水线、事件总线、资源管理；
-  - `changed-core` 的资源导入：占位归档模拟导入与回读、清单读写、已导入跳过、强制重导、校验和核对，未导入时 API 返回空，目录缺失 / 归档缺失 / 损坏 / 路径穿越的失败隔离；
+  - `changed-core` 的资源导入：占位归档模拟导入与回读、清单读写、已导入跳过、强制重导、校验和核对，未导入时 API 返回空，目录缺失 / 归档缺失 / 损坏 / 路径穿越的失败隔离；RGSSAD 魔数在缺少原生库时给出清晰错误；原生解码器单测在非 Windows 或缺少 `rpgmard.dll` 时自动跳过实际加载；
   - `changed-desktop`：无头后端的输入边沿、帧统计、三端路径规则，以及 Window SPI 的标题/尺寸/打开状态与关闭幂等；
   - `changed-desktop` 的 `GdxBackend`：窗口行为绑定 GL 上下文，不在自动化测试内实例化；映射表与占位逻辑随后端编译校验。
   - `changed-game`：宿主参数解析、空模组目录启停、损坏来源隔离，以及占位场景的地图碰撞、移动、事件触发与文本框开合。

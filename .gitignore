@@ -11,3 +11,7 @@ out/
 run/
 mods-runtime/
 *.log
+
+# 本地原生库（rpgmard.dll 等）：不入库、不进 Release；解码只在用户本机发生
+tools/
+native/

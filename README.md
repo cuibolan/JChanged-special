@@ -72,6 +72,7 @@ locate → 解析 mod.json → apiVersion 门禁 → 依赖排序（Kahn，含�
   Linux `${XDG_DATA_HOME:-~/.local/share}/ChangedJava`
 - 资源统一 `namespace:path`，路径全小写、禁用 `..` 与空段，避免大小写敏感文件系统上的“Windows 能跑、Linux 找不到”
 - 授权素材由资源导入器从用户本机安装目录解包到用户数据目录 `assets/`，清单记为 `import.json`；仓库与 Release 不打包任何原版素材；模组只能经 `ResourceManager` 只读访问，不接触文件系统
+- RGSSAD 归档经 JNA 对接 rpgmard 原生库解码（当前仅 Windows），`rpgmard.dll` 外置定位、不入库不打包；非 Windows 或缺原生库时回退占位场景并给出清晰错误
 - 后端实现同一套 SPI：`headless`（无窗口、无音频设备，可在 CI 跑完整流程）与 `libgdx`（libGDX 1.12.1 / LWJGL3 窗口、占位渲染，Windows/Linux/macOS 三端由 LWJGL3 原生库按平台选择）
 
 ## 文档

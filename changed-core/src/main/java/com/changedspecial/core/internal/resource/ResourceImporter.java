@@ -1,9 +1,9 @@
 package com.changedspecial.core.internal.resource;
 
 import com.changedspecial.core.internal.json.Json;
+import com.changedspecial.core.internal.resource.rpgmard.RpgmardDecoder;
 import com.changedspecial.platform.Storage;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,9 +19,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipException;
-import java.util.zip.ZipInputStream;
 
 /**
  * 从用户指定的 Changed 安装目录导入授权资源，并解包到 {@link Storage} 的用户数据目录。
@@ -34,7 +31,9 @@ import java.util.zip.ZipInputStream;
  *   <li>模组不接触本类与资源目录，只能经由 {@code ResourceManager} 读取。</li>
  * </ul>
  *
- * <p>原型阶段归档按占位 ZIP 格式读取；真实 RGSS2a 加密归档的解码待取得授权后实现。
+ * <p>归档解码分两条路径：占位 ZIP 由 {@link ZipArchiveDecoder} 读取；RGSSAD 加密归档由
+ * {@link RpgmardDecoder} 经 JNA 在 Windows 上对接 rpgmard 原生库（原生库不入库、不打包）。
+ * 取得授权前不接入真实素材，原型链路以占位归档跑通骨架。
  *
  * <p>核心内部实现，不属于模组 API。
  */
@@ -49,6 +48,8 @@ public final class ResourceImporter {
     private static final String UNKNOWN_VERSION = "unknown";
 
     private final Storage storage;
+    private final ArchiveDecoder nativeDecoder;
+    private final ArchiveDecoder zipDecoder;
 
     /**
      * 构造导入器。
@@ -56,7 +57,20 @@ public final class ResourceImporter {
      * @param storage 用户数据存储
      */
     public ResourceImporter(Storage storage) {
+        this(storage, new RpgmardDecoder(), new ZipArchiveDecoder());
+    }
+
+    /**
+     * 注入解码器的构造入口（测试可替换解码器实现）。
+     *
+     * @param storage       用户数据存储
+     * @param nativeDecoder 原生 RGSSAD 解码器
+     * @param zipDecoder    占位 ZIP 解码器
+     */
+    ResourceImporter(Storage storage, ArchiveDecoder nativeDecoder, ArchiveDecoder zipDecoder) {
         this.storage = Objects.requireNonNull(storage, "storage");
+        this.nativeDecoder = Objects.requireNonNull(nativeDecoder, "nativeDecoder");
+        this.zipDecoder = Objects.requireNonNull(zipDecoder, "zipDecoder");
     }
 
     /**
@@ -106,7 +120,7 @@ public final class ResourceImporter {
         try {
             byte[] archiveBytes = Files.readAllBytes(archive);
             archiveChecksum = sha256Hex(archiveBytes);
-            files = readArchive(archive, target, archiveBytes);
+            files = readArchive(target, archiveBytes);
         } catch (ResourceImportException e) {
             clearDirectory(target);
             throw e;
@@ -159,39 +173,40 @@ public final class ResourceImporter {
     }
 
     /**
-     * 读取占位归档并把条目解包到资源目录，同时计算每条目的校验和。
+     * 按归档头部选择解码器解包，把条目写入资源目录并计算每条目的校验和。
      *
-     * @param archive 归档路径
-     * @param target  资源目录
+     * @param target       资源目录
+     * @param archiveBytes 归档完整字节
      * @return 条目校验和记录
-     * @throws ResourceImportException 条目名不可信时抛出
-     * @throws IOException             归档读取或条目写入失败
+     * @throws ResourceImportException 条目名不可信或解码失败时抛出
+     * @throws IOException             条目写入失败
      */
-    private List<ImportManifest.FileEntry> readArchive(Path archive, Path target, byte[] archiveBytes)
+    private List<ImportManifest.FileEntry> readArchive(Path target, byte[] archiveBytes)
             throws ResourceImportException, IOException {
+        ArchiveDecoder decoder = selectDecoder(archiveBytes);
+        List<ArchiveEntry> decoded = decoder.decode(archiveBytes);
         List<ImportManifest.FileEntry> files = new ArrayList<>();
-        try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(archive))) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) {
-                    continue;
-                }
-                String safeName = sanitizeEntryName(entry.getName());
-                Path output = target.resolve(ENGINE_NAMESPACE).resolve(safeName);
-                Files.createDirectories(output.getParent());
-                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                zip.transferTo(bytes);
-                byte[] entryBytes = bytes.toByteArray();
-                Files.write(output, entryBytes);
-                files.add(new ImportManifest.FileEntry(safeName, sha256Hex(entryBytes)));
-            }
-        } catch (ZipException e) {
-            throw new IOException("归档损坏或不是支持的占位归档格式: " + e.getMessage(), e);
-        }
-        if (files.isEmpty()) {
-            throw new IOException("归档为空或已损坏，未找到可导入的条目");
+        for (ArchiveEntry entry : decoded) {
+            String safeName = sanitizeEntryName(entry.name());
+            Path output = target.resolve(ENGINE_NAMESPACE).resolve(safeName);
+            Files.createDirectories(output.getParent());
+            Files.write(output, entry.data());
+            files.add(new ImportManifest.FileEntry(safeName, sha256Hex(entry.data())));
         }
         return files;
+    }
+
+    /**
+     * 按归档魔数选择解码器：RGSSAD 走原生解码器，其余回退占位 ZIP 解码器。
+     *
+     * @param header 归档开头字节
+     * @return 匹配的解码器
+     */
+    private ArchiveDecoder selectDecoder(byte[] header) {
+        if (RpgmardDecoder.looksLikeRgssArchive(header)) {
+            return nativeDecoder;
+        }
+        return zipDecoder;
     }
 
     /**

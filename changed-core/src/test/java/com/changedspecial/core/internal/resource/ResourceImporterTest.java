@@ -9,9 +9,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -162,6 +164,23 @@ class ResourceImporterTest {
         ResourceImporter importer = new ResourceImporter(storage);
         Files.write(installDir.resolve(ResourceImporter.archiveFileName()),
                 new byte[]{0, 0, 0, 0, 1, 2, 3});
+
+        assertThrows(ResourceImportException.class, () -> importer.importFrom(installDir, false));
+        assertFalse(importer.isImported());
+
+        StorageResourceManager engine = new StorageResourceManager(storage.assetDirectory());
+        assertTrue(engine.list("changed").isEmpty());
+    }
+
+    @Test
+    @DisplayName("RGSSAD 归档在缺少原生库时给出清晰错误，标记不落盘")
+    void rejectsRgssArchiveWithoutNativeLibrary(@TempDir Path installDir) throws IOException {
+        Storage storage = new TempFsStorage(root);
+        ResourceImporter importer = new ResourceImporter(storage);
+
+        byte[] header = "RGSSAD".getBytes(StandardCharsets.UTF_8);
+        byte[] blob = Arrays.copyOf(header, 32);
+        Files.write(installDir.resolve(ResourceImporter.archiveFileName()), blob);
 
         assertThrows(ResourceImportException.class, () -> importer.importFrom(installDir, false));
         assertFalse(importer.isImported());
